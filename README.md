@@ -1,4 +1,4 @@
-# flagsmith-pilot
+# Flagwarden
 
 A Claude Code plugin for managing [Flagsmith](https://flagsmith.com) feature flags from your terminal. Claude does the investigation, and you approve every change.
 
@@ -8,10 +8,10 @@ Built for **Toggle Wars: The Flagsmith Experimentation Hackathon** (WeMakeDevs, 
 
 | Command | Skill | What Claude does alone | What needs your approval |
 |---|---|---|---|
-| `/flagsmith-pilot:flags [env]` | — | Lists flags and their state, spots stale ones | nothing (read-only) |
-| `/flagsmith-pilot:rollout <flag> <env>` | `flagsmith-rollout` | Records the rollback point, plans the stages 5→25→50→100%, checks health | each stage, and any rollback |
-| `/flagsmith-pilot:kill <symptom>` | `flagsmith-kill-switch` | Greps code and flags to find the likely culprit | turning the flag off |
-| `/flagsmith-pilot:cleanup [env]` | `flagsmith-flag-cleanup` | Finds stale flags, removes them from the code, opens a PR | deleting each flag in Flagsmith |
+| `/flagwarden:flags [env]` | — | Lists flags and their state, spots stale ones | nothing (read-only) |
+| `/flagwarden:rollout <flag> <env>` | `flagsmith-rollout` | Records the rollback point, plans the stages 5→25→50→100%, checks health | each stage, and any rollback |
+| `/flagwarden:kill <symptom>` | `flagsmith-kill-switch` | Greps code and flags to find the likely culprit | turning the flag off |
+| `/flagwarden:cleanup [env]` | `flagsmith-flag-cleanup` | Finds stale flags, removes them from the code, opens a PR | deleting each flag in Flagsmith |
 
 ## Safety by design
 
@@ -25,8 +25,8 @@ Every write in `scripts/fs` is a **dry run** unless `FS_CONFIRM=yes` is set. The
 
 ```bash
 # in Claude Code
-/plugin marketplace add <owner>/flagsmith-pilot
-/plugin install flagsmith-pilot@flagsmith-pilot
+/plugin marketplace add <owner>/flagwarden
+/plugin install flagwarden@flagwarden
 ```
 
 Set credentials (an Organisation API key from Flagsmith → Organisation Settings → API Keys):

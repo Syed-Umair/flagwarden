@@ -1,9 +1,9 @@
 {
-  "name": "flagsmith-pilot",
-  "owner": { "name": "flagsmith-pilot contributors" },
+  "name": "flagwarden",
+  "owner": { "name": "flagwarden contributors" },
   "plugins": [
     {
-      "name": "flagsmith-pilot",
+      "name": "flagwarden",
       "source": "./",
       "description": "Feature flag management for Claude Code, powered by Flagsmith."
     }

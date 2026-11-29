@@ -1,8 +1,8 @@
 {
-  "name": "flagsmith-pilot",
+  "name": "flagwarden",
   "version": "0.1.0",
   "description": "Manage Flagsmith feature flags from Claude Code: inspect, gradual rollout with rollback, incident kill switch, and stale-flag cleanup. Every production change needs human approval.",
-  "author": { "name": "flagsmith-pilot contributors" },
+  "author": { "name": "flagwarden contributors" },
   "license": "MIT",
   "keywords": ["flagsmith", "feature-flags", "rollout", "kill-switch", "agent-skills"]
 }
