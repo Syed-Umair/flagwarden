@@ -1,0 +1,11 @@
+{
+  "name": "flagsmith-pilot",
+  "owner": { "name": "flagsmith-pilot contributors" },
+  "plugins": [
+    {
+      "name": "flagsmith-pilot",
+      "source": "./",
+      "description": "Feature flag management for Claude Code, powered by Flagsmith."
+    }
+  ]
+}
