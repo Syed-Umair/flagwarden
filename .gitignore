@@ -1,0 +1,13 @@
+# Flagwarden audit log / safe-env list written by the hook in the session cwd
+.flagwarden/
+# local demo artifacts
+demo-app/
+flagsmith.json
+*.log
+*.mp4
+*.mov
+*.gif
+.env
+.env.*
+node_modules/
+.DS_Store

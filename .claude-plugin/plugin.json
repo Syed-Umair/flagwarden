@@ -1,8 +1,26 @@
 {
   "name": "flagwarden",
-  "version": "0.1.0",
-  "description": "Manage Flagsmith feature flags from Claude Code: inspect, gradual rollout with rollback, incident kill switch, and stale-flag cleanup. Every production change needs human approval.",
-  "author": { "name": "flagwarden contributors" },
+  "version": "0.2.0",
+  "description": "Claude does the Flagsmith feature-flag work, humans approve every production change. Agent Skills for gradual rollout, incident kill switch, stale-flag cleanup and A/B experiments on the official flagsmith CLI, plus a hook that forces a permission prompt for every mutating flagsmith command and keeps an audit log.",
+  "author": {
+    "name": "flagwarden contributors"
+  },
   "license": "MIT",
-  "keywords": ["flagsmith", "feature-flags", "rollout", "kill-switch", "agent-skills"]
+  "keywords": [
+    "flagsmith",
+    "feature-flags",
+    "rollout",
+    "kill-switch",
+    "experimentation",
+    "ab-testing",
+    "agent-skills",
+    "hooks"
+  ],
+  "icon": "assets/icon.png",
+  "network": {
+    "hosts": [
+      "api.flagsmith.com",
+      "edge.api.flagsmith.com"
+    ]
+  }
 }

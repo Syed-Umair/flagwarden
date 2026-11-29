@@ -1,6 +1,9 @@
 {
   "name": "flagwarden",
-  "owner": { "name": "flagwarden contributors" },
+  "owner": {
+    "name": "flagwarden contributors"
+  },
+  "description": "Flagwarden: Flagsmith feature-flag skills and a production guard hook for Claude Code.",
   "plugins": [
     {
       "name": "flagwarden",

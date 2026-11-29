@@ -1,5 +1,5 @@
 ---
-description: Find stale flags, remove them from code, then delete them in Flagsmith
-argument-hint: "[environment] [days]"
+description: Remove stale flags - code PR first, delete in Flagsmith only after merge
+argument-hint: "[flag...] [environment]"
 ---
 Use the flagsmith-flag-cleanup skill for: $ARGUMENTS

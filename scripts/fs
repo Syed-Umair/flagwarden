@@ -5,20 +5,29 @@
 # Env:
 #   FLAGSMITH_API_KEY   Organisation API key (Organisation Settings > API Keys)
 #   FLAGSMITH_PROJECT   Project id (number)
-#   FLAGSMITH_API_URL   Default https://api.flagsmith.com/api/v1 (set for self-hosted)
+#   FLAGSMITH_API_URL   Default https://api.flagsmith.com/api/v1 (self-hosted: http://host:8000[/api/v1])
 set -euo pipefail
 
 API="${FLAGSMITH_API_URL:-https://api.flagsmith.com/api/v1}"
 API="${API%/}"
+[[ "$API" == */api/v1 ]] || API="$API/api/v1"   # accept the CLI-style base URL too
 : "${FLAGSMITH_API_KEY:?set FLAGSMITH_API_KEY}"
 PROJECT="${FLAGSMITH_PROJECT:-}"
 
 req() { # method path [json]
   local m="$1" p="$2" d="${3:-}"
-  local args=(-sS -f -X "$m" -H "Authorization: Api-Key $FLAGSMITH_API_KEY" -H "Content-Type: application/json")
+  local args=(-sS -X "$m" -w '\n%{http_code}' -H "Authorization: Api-Key $FLAGSMITH_API_KEY" -H "Content-Type: application/json")
   [[ -n "$d" ]] && args+=(--data "$d")
-  curl "${args[@]}" "$API$p"
+  local out code
+  out=$(curl "${args[@]}" "$API$p") || return 1
+  code="${out##*$'\n'}"; out="${out%$'\n'*}"
+  if [[ "$code" -ge 400 ]]; then
+    echo "HTTP $code $m $p: $(tr -d '\n' <<<"$out" | cut -c1-300)" >&2; return 22
+  fi
+  printf '%s\n' "$out"
 }
+
+urlenc() { jq -rn --arg v "$1" '$v|@uri'; }
 
 need_project() { [[ -n "$PROJECT" ]] || { echo "set FLAGSMITH_PROJECT (run: fs projects)" >&2; exit 2; }; }
 
@@ -38,7 +47,7 @@ env_key() { # env name or key -> api key
 
 feature_id() { # flag name -> id
   need_project
-  req GET "/projects/$PROJECT/features/?search=$1&page_size=100" | jq -r --arg n "$1" \
+  req GET "/projects/$PROJECT/features/?search=$(urlenc "$1")&page_size=100" | jq -r --arg n "$1" \
     '.results[] | select(.name==$n) | .id' | head -1
 }
 
@@ -71,8 +80,11 @@ case "$cmd" in
     k=$(env_key "$2"); f=$(feature_id "$1")
     [[ -n "$k" && -n "$f" ]] || { echo "not found" >&2; exit 2; }
     state "$k" "$f" | jq -r '"\(if .enabled then "ON" else "off" end)\tvalue=\(.feature_state_value // "")\tupdated=\(.updated_at[0:16])"'
-    req GET "/projects/$PROJECT/features/$f/segment-overrides/?environment=$k" 2>/dev/null \
-      | jq -r '(.results // .)[]? | "  override segment=\(.segment_name // .segment) enabled=\(.enabled)"' || true ;;
+    envid=$(req GET "/environments/$k/" | jq -r .id)
+    fstates=$(req GET "/features/featurestates/?environment=$envid&feature=$f&page_size=100" | jq -c '[.results[] | select(.feature_segment!=null)]')
+    req GET "/features/feature-segments/?environment=$envid&feature=$f" | jq -r --argjson s "$fstates" \
+      '.results[] | . as $fseg | ($s | map(select(.feature_segment==$fseg.id))[0]) as $st
+       | "  override segment=\(.segment_name) priority=\(.priority) \(if $st.enabled then "ON" else "off" end)"' ;;
   set) # flag env on|off [value]
     k=$(env_key "$2"); f=$(feature_id "$1")
     [[ -n "$k" && -n "$f" ]] || { echo "not found" >&2; exit 2; }
@@ -81,7 +93,8 @@ case "$cmd" in
     body=$(jq -nc --argjson e "$en" '{enabled:$e}')
     [[ -n "${4:-}" ]] && body=$(jq -c --arg v "$4" '. + {feature_state_value:$v}' <<<"$body")
     guard "$1 in $2: $(jq -r 'if .enabled then "ON" else "off" end' <<<"$s") -> $3${4:+ value=$4}"
-    req PATCH "/environments/$k/featurestates/$id/" "$body" | jq -r '"OK \(if .enabled then "ON" else "off" end) value=\(.feature_state_value // "")"' ;;
+    req PATCH "/environments/$k/featurestates/$id/" "$body" >/dev/null
+    state "$k" "$f" | jq -r '"OK \(if .enabled then "ON" else "off" end) value=\(.feature_state_value // "")"' ;;
   rollout) # flag env percent   (segment "rollout-<flag>" with PERCENTAGE_SPLIT, overridden ON)
     need_project
     flag="$1" envn="$2" pct="$3"
@@ -89,22 +102,26 @@ case "$cmd" in
     k=$(env_key "$envn"); f=$(feature_id "$flag")
     [[ -n "$k" && -n "$f" ]] || { echo "not found" >&2; exit 2; }
     seg="rollout-$flag"
-    sid=$(req GET "/projects/$PROJECT/segments/?q=$seg" | jq -r --arg s "$seg" '.results[] | select(.name==$s) | .id' | head -1)
-    rules=$(jq -nc --arg p "$pct" '[{type:"ALL",rules:[{type:"ANY",conditions:[{operator:"PERCENTAGE_SPLIT",property:"",value:$p}]}]}]')
+    sid=$(req GET "/projects/$PROJECT/segments/?q=$(urlenc "$seg")&page_size=100" | jq -r --arg s "$seg" '.results[] | select(.name==$s) | .id' | head -1)
+    rules=$(jq -nc --arg p "$pct" '[{type:"ALL",rules:[{type:"ANY",conditions:[{operator:"PERCENTAGE_SPLIT",property:null,value:$p}]}]}]')
     guard "$flag in $envn: roll out to $pct% via segment $seg"
+    sbody=$(jq -nc --arg n "$seg" --argjson p "$PROJECT" --argjson r "$rules" '{name:$n,project:$p,rules:$r}')
     if [[ -z "$sid" ]]; then
-      sid=$(req POST "/projects/$PROJECT/segments/" "$(jq -nc --arg n "$seg" --argjson p "$PROJECT" --argjson r "$rules" '{name:$n,project:$p,rules:$r}')" | jq -r .id)
-      envid=$(req GET "/environments/$k/" | jq -r .id)
+      sid=$(req POST "/projects/$PROJECT/segments/" "$sbody" | jq -r .id); what="created $seg"
+    else
+      req PUT "/projects/$PROJECT/segments/$sid/" "$sbody" >/dev/null; what="$seg"
+    fi
+    envid=$(req GET "/environments/$k/" | jq -r .id)
+    fseg=$(req GET "/features/feature-segments/?environment=$envid&feature=$f" | jq -r --argjson s "$sid" '.results[] | select(.segment==$s) | .id' | head -1)
+    if [[ -z "$fseg" ]]; then
       fseg=$(req POST "/features/feature-segments/" "$(jq -nc --argjson f "$f" --argjson s "$sid" --argjson e "$envid" '{feature:$f,segment:$s,environment:$e}')" | jq -r .id)
       req POST "/features/featurestates/" "$(jq -nc --argjson f "$f" --argjson e "$envid" --argjson fs "$fseg" '{feature:$f,environment:$e,feature_segment:$fs,enabled:true}')" >/dev/null
-      echo "OK created $seg at $pct% (override ON)"
-    else
-      req PUT "/projects/$PROJECT/segments/$sid/" "$(jq -nc --arg n "$seg" --argjson p "$PROJECT" --argjson r "$rules" '{name:$n,project:$p,rules:$r}')" >/dev/null
-      echo "OK $seg now $pct%"
-    fi ;;
+      what="$what, override ON in $envn"
+    fi
+    echo "OK $what now $pct% (segment rules are project-wide)" ;;
   stale) # env [days]  -> flags fully ON or fully off, unchanged for N days
     need_project
-    k=$(env_key "$1"); days="${2:-30}"
+    k=$(env_key "${1:-}"); [[ -n "$k" ]] || { echo "no env ${1:-}" >&2; exit 2; }; days="${2:-30}"
     cutoff=$(date -u -d "-$days days" +%Y-%m-%d)
     names=$(req GET "/projects/$PROJECT/features/?page_size=100" | jq -c '[.results[] | {key:(.id|tostring), value:.name}] | from_entries')
     req GET "/environments/$k/featurestates/?page_size=200" | jq -r --argjson n "$names" --arg c "$cutoff" \

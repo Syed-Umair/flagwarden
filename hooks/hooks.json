@@ -1,0 +1,21 @@
+{
+  "description": "Flagwarden: human approval for every mutating flagsmith command, plus an audit log.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard-prod.sh\" pre", "timeout": 10 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/guard-prod.sh\" post", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
