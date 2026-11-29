@@ -16,7 +16,17 @@ The approach is that Claude does the flag work and a human approves every Flagsm
 ## Status
 - Tested: every skill run step by step against self-hosted Flagsmith 2.295.2; 85/85 hook tests; 22/22 API smoke tests; `claude plugin validate .` passes.
 - Not tested yet: a run inside a live Claude Code session (do this now), the experiment winner rule on real results (needs Flagsmith Cloud), and a real GitHub PR in the cleanup flow.
-- **Mod (live panel, status line, toasts):** being added. It was built from the mod docs and type declarations in a cloud session that can't load mods, so it has never run. Test it here first.
+- **Mod (live panel, status line, toasts): not built yet; build it in this session.** Spec:
+  - **Side panel "Flagwarden":** current environment (production highlighted), each flag with on/off, value and rollout %, and the last 5 audit events. Refresh on a timer and after any Bash call containing `flagsmith`. If the CLI or env vars are missing, show a one-line setup hint.
+  - **Status band:** `⚑ <env> · N flags · last: <latest audit event>`, with production shown as a warning.
+  - **Toast:** when the hook asks about or denies a production write, and when a rollout stage completes.
+  - **Instant `/flagwarden-panel` command** to toggle or refresh.
+  - Data sources:
+    - Flag list: `flagsmith flag list --jq '.[]|"\(.feature)\t\(.enabled)\t\(.value)"'`.
+    - Rollout %: `flagsmith segment get rollout-<flag> --jq '.rules.rules[0].conditions[0].value'`.
+    - Audit log: `.flagwarden/audit.log`, with lines `ISO-time<TAB>status<TAB>env=X<TAB>scope=Y<TAB>command`, where status is ask, deny, pass or ran. Keys are already redacted.
+  - Keep the existing hooks unchanged. Any guard in the mod is an extra layer only.
+  - Unit-test the parsing functions, add a README section and a DEMO.md scene note.
 
 ## Next steps in this session
 1. `npm i -g @flagsmith/cli`, then `scripts/selfhost.sh start` (or use a Flagsmith Cloud project), then `eval "$(scripts/seed.sh | grep ^export)"`.
